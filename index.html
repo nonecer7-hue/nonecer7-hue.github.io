@@ -1,0 +1,1776 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bài 11: Đấu Trường Liên Kết & Hoán Vị Gene — Chơi Đa Thiết Bị</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #070b14;
+      --card: rgba(13, 20, 36, 0.86);
+      --border: rgba(56, 189, 248, 0.25);
+      --cyan: #38bdf8;
+      --pink: #f472b6;
+      --gold: #facc15;
+      --green: #4ade80;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: #f1f5f9; margin: 0; overflow-x: hidden; min-height: 100vh; }
+    #dna-bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+    .glass-card {
+      background: var(--card);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 35px -8px rgba(0, 0, 0, 0.65);
+    }
+    .btn-glow { transition: all 0.18s ease; }
+    .btn-glow:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 22px rgba(56, 189, 248, 0.35); }
+    .opt-tile { transition: all 0.15s ease; }
+    .opt-tile:hover:not(:disabled) { transform: scale(1.01); }
+    @keyframes pulsePop {
+      0% { transform: scale(0.96); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: pulsePop 0.25s ease forwards; }
+    .map-bar { display: flex; align-items: center; margin: 0.75rem 0 0.25rem; font-weight: 700; }
+    .map-node { background: var(--cyan); color: #070b14; padding: 3px 9px; border-radius: 6px; font-weight: 800; }
+    .map-seg { flex: 1; height: 3px; background: var(--gold); position: relative; text-align: center; margin: 0 6px; }
+    .map-seg span { position: relative; top: -20px; font-size: 0.8rem; color: var(--gold); }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-500 selection:text-slate-950">
+  <canvas id="dna-bg"></canvas>
+
+  <!-- Toast thông báo -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Modal Thành viên & Phân công -->
+  <div id="team-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+    <div class="glass-card rounded-3xl max-w-3xl w-full p-6 sm:p-7 animate-pop border-sky-400/40 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-800">
+        <h3 class="text-lg sm:text-xl font-black text-sky-400">👥 Thành viên & Phân công nhóm</h3>
+        <button onclick="toggleTeamModal(false)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">✕ Đóng</button>
+      </div>
+      <div id="team-modal-body" class="space-y-5"></div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-slate-950/85 backdrop-blur-md border-b border-sky-500/20 px-4 py-3">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="triggerCrossingOver()">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-pink-500 flex items-center justify-center text-slate-950 font-black text-xl">🧬</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold text-base sm:text-lg text-sky-400">BÀI 11: LIÊN KẾT & HOÁN VỊ GENE</h1>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">ĐA THIẾT BỊ</span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Sinh học 12 • Chơi trực tiếp trên điện thoại, máy tính bảng & laptop</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="net-status" class="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-900 border border-slate-700 text-emerald-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>Sẵn sàng đa thiết bị</span>
+        </span>
+        <button onclick="toggleTeamModal(true)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold">
+          👥 Nhóm thực hiện
+        </button>
+        <button onclick="triggerCrossingOver()" class="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-300 text-xs font-bold">
+          ⚡ Hoán vị NST
+        </button>
+        <button id="btn-leave" onclick="leaveRoom()" class="hidden px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-300 text-xs font-bold">
+          Thoát phòng
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="relative z-10 max-w-6xl mx-auto px-4 py-6 sm:py-10">
+
+    <!-- ==================== VIEW 1: TRANG CHỦ ==================== -->
+    <section id="view-home" class="max-w-5xl mx-auto animate-pop">
+      <div class="text-center mb-8">
+        <span class="inline-block px-3.5 py-1 rounded-full text-xs font-bold bg-sky-400/10 text-sky-300 border border-sky-400/30 mb-3">
+          TRÒ CHƠI ÔN TẬP SINH HỌC 12 • KẾT NỐI NHIỀU THIẾT BỊ
+        </span>
+        <h2 class="text-3xl sm:text-5xl font-black text-white mb-3">
+          Đấu Trường <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 via-pink-400 to-amber-300">Hoán Vị Gene</span>
+        </h2>
+        <p class="text-slate-300 text-sm sm:text-base max-w-2xl mx-auto">
+          Chinh phục trọn bộ <strong class="text-amber-300">45 ý kiến thức</strong> (20 câu trắc nghiệm, 20 ý Đúng/Sai, 5 câu trả lời ngắn) cùng bạn bè trên nhiều thiết bị khác nhau!
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <!-- CỘT NGƯỜI CHƠI / HỌC SINH -->
+        <div class="lg:col-span-7 glass-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between border-sky-400/30">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="px-3 py-1 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-extrabold uppercase">Dành cho Người chơi / Học sinh</span>
+              <span class="text-xs text-emerald-400 font-semibold">Vào bằng Link hoặc Mã PIN 6 số</span>
+            </div>
+            <h3 class="text-2xl font-extrabold text-white mb-2">Tham gia Phòng chơi</h3>
+            <p class="text-sm text-slate-400 mb-5">Nhập Mã PIN 6 số từ người tạo phòng (hoặc bấm trực tiếp link mời), điền tên và chọn biểu tượng.</p>
+
+            <div class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Mã PIN Phòng (6 số)</label>
+                  <input id="join-pin" type="text" maxlength="6" inputmode="numeric" placeholder="VD: 123456"
+                    class="w-full px-4 py-3.5 rounded-xl bg-slate-950/90 border border-sky-500/30 focus:border-sky-400 focus:outline-none text-white font-black text-xl tracking-[0.25em] text-center" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Tên hiển thị của bạn</label>
+                  <input id="join-name" type="text" maxlength="24" placeholder="VD: Minh Anh - 12A1"
+                    class="w-full px-4 py-3.5 rounded-xl bg-slate-950/90 border border-sky-500/30 focus:border-sky-400 focus:outline-none text-white font-semibold text-base" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-300 uppercase mb-2">Chọn Biểu tượng</label>
+                <div id="avatar-picker" class="grid grid-cols-6 sm:grid-cols-8 gap-2"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-6 pt-5 border-t border-slate-800">
+            <button id="btn-join" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950 font-black text-base btn-glow shadow-lg shadow-sky-500/25">
+              🚀 VÀO PHÒNG CHƠI NGAY
+            </button>
+          </div>
+        </div>
+
+        <!-- CỘT CHỦ PHÒNG / GIÁO VIÊN -->
+        <div class="lg:col-span-5 glass-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between border-pink-400/30">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="px-3 py-1 rounded-lg bg-pink-500/20 text-pink-300 text-xs font-extrabold uppercase">Chủ phòng / Giáo viên</span>
+              <span class="text-xs text-slate-400">Không cần cài đặt</span>
+            </div>
+            <h3 class="text-2xl font-extrabold text-white mb-2">Tạo Phòng Mới</h3>
+            <p class="text-sm text-slate-400 mb-5">Tạo phòng và chia sẻ Mã PIN hoặc Link để mọi thiết bị khác cùng tham gia thi đấu.</p>
+
+            <div class="space-y-4 text-sm">
+              <div>
+                <label class="block text-xs font-bold text-pink-300 uppercase mb-1.5">🔐 Mật khẩu Chủ phòng (Host)</label>
+                <input id="host-pass" type="password" inputmode="numeric" placeholder="Nhập mật khẩu để tạo phòng..."
+                  class="w-full px-3.5 py-3 rounded-xl bg-slate-950/90 border border-pink-500/40 focus:border-pink-400 focus:outline-none text-white font-bold tracking-widest" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Chọn bộ câu hỏi</label>
+                <select id="host-deck" class="w-full px-3.5 py-3 rounded-xl bg-slate-950/90 border border-slate-700 text-white font-semibold focus:border-pink-400 focus:outline-none">
+                  <option value="all">Trọn bộ Bài 11 (Tất cả 45 ý câu hỏi)</option>
+                  <option value="p1">Phần I: Trắc nghiệm 4 lựa chọn (20 câu)</option>
+                  <option value="p2">Phần II: Trắc nghiệm Đúng / Sai (20 ý)</option>
+                  <option value="p3">Phần III: Trả lời ngắn tính toán (5 câu)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Thời gian mỗi câu</label>
+                <select id="host-time" class="w-full px-3.5 py-3 rounded-xl bg-slate-950/90 border border-slate-700 text-white font-semibold focus:border-pink-400 focus:outline-none">
+                  <option value="15">15 giây (Tốc độ nhanh)</option>
+                  <option value="25" selected>25 giây (Tiêu chuẩn)</option>
+                  <option value="35">35 giây (Có bài tập tính)</option>
+                  <option value="45">45 giây (Thoải mái)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-6 pt-5 border-t border-slate-800 space-y-2.5">
+            <button id="btn-create" class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-400 text-slate-950 font-black text-base btn-glow shadow-lg shadow-pink-500/25">
+              ✨ TẠO PHÒNG ĐA THIẾT BỊ
+            </button>
+            <button id="btn-solo" class="w-full py-2.5 px-4 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs sm:text-sm transition">
+              🎯 Tự luyện tập 1 mình ngay
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: SẢNH CHỜ (LOBBY) ==================== -->
+    <section id="view-lobby" class="hidden max-w-5xl mx-auto animate-pop">
+      <div class="glass-card rounded-3xl p-6 sm:p-8 mb-6 border-sky-400/30">
+        <div class="flex flex-col lg:flex-row items-center justify-between gap-6">
+          <div class="text-center lg:text-left">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-400/15 text-emerald-300 border border-emerald-400/30 text-xs font-bold mb-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+              PHÒNG ĐANG MỞ • KẾT NỐI ĐA THIẾT BỊ
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-white">
+              Mã PIN: <span id="lobby-pin" class="text-amber-300 tracking-widest bg-slate-950 px-4 py-1 rounded-xl border border-amber-400/40 select-all">------</span>
+            </h2>
+            <p id="lobby-info" class="text-sm text-slate-400 mt-2">Bộ đề: 45 ý • Thời gian: 25s/câu</p>
+
+            <!-- Hộp Link mời dán lên trình duyệt / Google Chrome -->
+            <div class="mt-3 p-3 rounded-2xl bg-slate-950/90 border border-sky-400/35 max-w-xl mx-auto lg:mx-0">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-[11px] font-extrabold text-sky-300 uppercase">🌐 Link mời (Dán lên thanh địa chỉ Google / trình duyệt để vào thẳng phòng)</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="lobby-link-input" type="text" readonly onclick="this.select()"
+                  class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-amber-200 font-mono select-all focus:outline-none focus:border-sky-400"
+                  value="" />
+                <button type="button" onclick="copyInviteLink()" class="px-3 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs shrink-0">
+                  Sao chép
+                </button>
+              </div>
+              <p id="lobby-file-warn" class="hidden text-[11px] text-amber-300 mt-1.5">
+                ⚠️ Bạn đang mở file trực tiếp trên máy (<code>file://</code>). Để thiết bị khác dán link vào được, hãy đưa file lên web (GitHub Pages / Netlify / Vercel) hoặc mở cùng file HTML này trên máy khác rồi nhập Mã PIN 6 số.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <button onclick="copyPin()" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-sm font-bold">
+              📋 Sao chép PIN
+            </button>
+            <button onclick="copyInviteLink()" class="px-4 py-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-300 text-sm font-bold">
+              🔗 Sao chép Link mời
+            </button>
+            <button id="btn-host-start" onclick="hostStartGame()" class="hidden px-6 py-3.5 rounded-xl bg-gradient-to-r from-emerald-400 to-green-400 text-slate-950 font-black text-base btn-glow shadow-lg shadow-emerald-500/25">
+              ▶ BẮT ĐẦU CHƠI
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-3xl p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-800">
+          <div class="flex items-center gap-3">
+            <h3 class="text-lg font-extrabold text-white">Người chơi trong phòng</h3>
+            <span id="lobby-count" class="px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30 text-sm font-black">0 người</span>
+          </div>
+          <p id="lobby-wait-text" class="text-xs sm:text-sm text-amber-300 font-semibold">⏳ Đang chờ chủ phòng nhấn "Bắt đầu chơi"...</p>
+        </div>
+
+        <div id="lobby-players" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 max-h-[400px] overflow-y-auto"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: MÀN HÌNH THI ĐẤU ==================== -->
+    <section id="view-game" class="hidden max-w-6xl mx-auto animate-pop">
+      <!-- HUD -->
+      <div class="glass-card rounded-2xl p-4 mb-5 flex flex-wrap items-center justify-between gap-4 border-sky-400/30">
+        <div class="flex items-center gap-2.5">
+          <span id="game-q-num" class="px-3.5 py-1.5 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-300 font-black text-sm">Câu 1 / 45</span>
+          <span id="game-q-level" class="px-2.5 py-1 rounded-lg bg-amber-400/15 border border-amber-400/35 text-amber-300 font-bold text-xs">NB</span>
+          <span id="game-q-owner" class="text-xs text-slate-400 hidden md:inline"></span>
+        </div>
+
+        <div class="flex items-center gap-3 flex-1 max-w-xs">
+          <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+            <div id="timer-bar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-300 to-rose-500 transition-all duration-300" style="width: 100%"></div>
+          </div>
+          <span id="timer-text" class="font-black text-lg text-amber-300 w-10 text-right">25s</span>
+        </div>
+
+        <div id="hud-player" class="flex items-center gap-3">
+          <span id="hud-streak" class="hidden px-3 py-1 rounded-xl bg-orange-500/20 border border-orange-400/40 text-orange-300 font-black text-xs">🔥 x2</span>
+          <div class="px-3.5 py-1.5 rounded-xl bg-slate-900 border border-sky-400/30 text-right">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">Điểm của bạn</div>
+            <div id="hud-score" class="font-black text-base text-sky-400 leading-none">0</div>
+          </div>
+        </div>
+
+        <div id="hud-host" class="hidden px-3.5 py-1.5 rounded-xl bg-slate-900 border border-emerald-400/30 text-center">
+          <div class="text-[10px] text-slate-400 uppercase font-bold">Đã trả lời</div>
+          <div id="hud-answered" class="font-black text-base text-emerald-400 leading-none">0 / 0</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- CÂU HỎI & ĐÁP ÁN -->
+        <div class="lg:col-span-8 space-y-5">
+          <div class="glass-card rounded-3xl p-6 sm:p-7 border-sky-400/30">
+            <div id="q-context" class="hidden mb-3 p-3.5 rounded-xl bg-sky-500/10 border border-sky-400/25 text-sky-200 text-xs sm:text-sm font-medium"></div>
+            <h2 id="q-title" class="text-lg sm:text-xl font-bold text-white leading-relaxed"></h2>
+          </div>
+
+          <div id="answer-area" class="space-y-3"></div>
+
+          <!-- Phản hồi cho người chơi -->
+          <div id="player-feedback" class="hidden glass-card rounded-2xl p-5 border-2 animate-pop">
+            <div class="flex items-center justify-between gap-3 mb-2">
+              <div id="fb-title" class="font-black text-lg"></div>
+              <div id="fb-pts" class="px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 font-black text-sm"></div>
+            </div>
+            <p id="fb-note" class="text-xs text-slate-400 mb-3">Đang chờ chủ phòng chuyển câu tiếp theo...</p>
+            <div id="fb-exp" class="p-4 rounded-xl bg-slate-950/80 border-l-4 border-sky-400 text-sm text-slate-200 space-y-2"></div>
+          </div>
+
+          <!-- Bảng điều khiển chủ phòng -->
+          <div id="host-panel" class="hidden glass-card rounded-3xl p-6 border-pink-400/30 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h3 class="font-extrabold text-white text-base">Điều khiển Chủ phòng</h3>
+              <div class="flex flex-wrap gap-2">
+                <button id="btn-reveal" onclick="hostReveal()" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm">
+                  👁 Chốt đáp án
+                </button>
+                <button id="btn-next" onclick="hostNext()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950 font-black text-xs sm:text-sm btn-glow">
+                  Câu tiếp theo ➔
+                </button>
+              </div>
+            </div>
+            <div id="host-chart" class="space-y-2.5"></div>
+            <div id="host-exp" class="hidden p-4 rounded-2xl bg-sky-500/10 border border-sky-400/30 text-sm text-slate-100 space-y-2"></div>
+          </div>
+        </div>
+
+        <!-- BẢNG XẾP HẠNG TRỰC TIẾP -->
+        <div class="lg:col-span-4">
+          <div class="glass-card rounded-3xl p-5 border-amber-400/25 sticky top-20">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
+              <h3 class="font-extrabold text-white text-sm sm:text-base">🏆 Bảng Xếp Hạng</h3>
+              <span id="lb-count" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">0</span>
+            </div>
+            <div id="lb-list" class="space-y-2 max-h-[460px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: TỔNG KẾT ==================== -->
+    <section id="view-podium" class="hidden max-w-4xl mx-auto animate-pop">
+      <div class="text-center mb-8">
+        <span class="px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-xs font-black uppercase">TỔNG KẾT BÀI 11</span>
+        <h2 class="text-3xl sm:text-4xl font-black text-white mt-2">Bục Vinh Quang</h2>
+      </div>
+
+      <div id="podium-stage" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end mb-8 max-w-3xl mx-auto"></div>
+
+      <div class="glass-card rounded-3xl p-6 border-sky-400/30">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h3 class="font-extrabold text-lg text-white">Bảng điểm chi tiết</h3>
+          <div class="flex gap-2">
+            <button onclick="exportCSV()" class="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-bold text-xs sm:text-sm">
+              📥 Tải bảng điểm (.CSV)
+            </button>
+            <button onclick="leaveRoom()" class="px-4 py-2 rounded-xl bg-sky-400 text-slate-950 font-extrabold text-xs sm:text-sm">
+              🏠 Về trang chủ
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-[400px]">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 text-xs uppercase">
+                <th class="py-3 px-3">Hạng</th>
+                <th class="py-3 px-3">Người chơi</th>
+                <th class="py-3 px-3 text-center">Câu đúng</th>
+                <th class="py-3 px-3 text-right">Điểm</th>
+              </tr>
+            </thead>
+            <tbody id="final-tbody" class="divide-y divide-slate-800/60"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /* =========================================================================
+       1. DỮ LIỆU GỐC TỪ BÀI 11 (45 Ý + THÀNH VIÊN PHÂN CÔNG)
+       ========================================================================= */
+    const DATA = {
+            p1: [
+                {
+                    q: "Câu 1: Liên kết gene là hiện tượng",
+                    level: "NB",
+                    opts: [
+                        "A. các allele của cùng một gene phân li trong giảm phân.",
+                        "B. các gene nằm trên cùng một nhiễm sắc thể thường di truyền cùng nhau.",
+                        "C. các gene nằm trên các nhiễm sắc thể khác nhau luôn di truyền cùng nhau.",
+                        "D. các gene trên cùng một nhiễm sắc thể luôn trao đổi vị trí cho nhau."
+                    ],
+                    ans: 1,
+                    exp: "Liên kết gene là hiện tượng các gene nằm trên cùng một nhiễm sắc thể (NST) cùng phân li và tổ hợp với nhau trong quá trình giảm phân và thụ tinh, tạo thành nhóm gene liên kết.",
+                    sim: "NST mang 2 locus: ══[ B ]══════[ V ]══  →  Di truyền cùng nhau thành 1 khối."
+                },
+                {
+                    q: "Câu 2: Trong thí nghiệm của Morgan về liên kết gene ở ruồi giấm, hai gene quy định màu thân và dạng cánh được kí hiệu lần lượt là",
+                    level: "NB",
+                    opts: ["A. A/a và B/b.", "B. M/m và N/n.", "C. B/b và V/v.", "D. D/d và E/e."],
+                    ans: 2,
+                    exp: "Morgan kí hiệu: B (thân xám) trội hoàn toàn so với b (thân đen); V (cánh dài) trội hoàn toàn so với v (cánh cụt).",
+                    sim: "Quy ước: B = thân xám (Grey Body), b = thân đen | V = cánh dài (Long Wing), v = cánh cụt (Vestigial)."
+                },
+                {
+                    q: "Câu 3: Trong phép lai phân tích ruồi đực F₁ có kiểu gene BV//bv của Morgan, ruồi đực F₁ tạo ra bao nhiêu loại giao tử nếu hai gene liên kết hoàn toàn?",
+                    level: "NB",
+                    opts: ["A. 1 loại.", "B. 2 loại.", "C. 3 loại.", "D. 4 loại."],
+                    ans: 1,
+                    exp: "Ở ruồi giấm đực không xảy ra hoán vị gene (liên kết hoàn toàn), nên cơ thể BV//bv chỉ tạo ra 2 loại giao tử liên kết với tỉ lệ ngang nhau: 50% BV và 50% bv.",
+                    sim: "♂ BV//bv (liên kết hoàn toàn)  →  Giao tử: 1 BV : 1 bv (2 loại giao tử)."
+                },
+                {
+                    q: "Câu 4: Cơ sở tế bào học của hiện tượng liên kết gene là",
+                    level: "NB",
+                    opts: [
+                        "A. các gene trên các NST khác nhau cùng phân li.",
+                        "B. các gene nằm trên cùng một NST nên cùng phân li về các giao tử.",
+                        "C. các gene luôn trao đổi vị trí trong giảm phân.", "D. các allele trội luôn nằm trên cùng một NST."
+                    ],
+                    ans: 1,
+                    exp: "Mỗi NST là một phân tử DNA khổng lồ chứa hàng trăm đến hàng nghìn gene. Khi NST phân li về giao tử trong giảm phân, toàn bộ các gene trên NST đó sẽ đi cùng nhau.",
+                    sim: "Kì sau I giảm phân: NST kép (BV)(BV) đi về 1 cực, NST kép (bv)(bv) đi về cực đối diện."
+                },
+                {
+                    q: "Câu 5: Hoán vị gene xảy ra do hiện tượng",
+                    level: "NB",
+                    opts: [
+                        "A. nhân đôi DNA.",
+                        "B. phân li độc lập của các NST.",
+                        "C. trao đổi chéo giữa các chromatid không chị em của cặp NST tương đồng.",
+                        "D. tiếp hợp giữa các NST không tương đồng."
+                    ],
+                    ans: 2,
+                    exp: "Trong giảm phân I, các chromatid khác nguồn gốc (không chị em) trong cặp NST tương đồng tiếp hợp và trao đổi đoạn tương ứng cho nhau (trao đổi chéo), dẫn đến đổi chỗ các allele.",
+                    sim: "Trước TĐC: [B---V] & [b---v]  →  Trao đổi chéo (X)  →  Sau TĐC: [B---v] & [b---V]."
+                },
+                {
+                    q: "Câu 6: Hoán vị gene thường xảy ra ở",
+                    level: "NB",
+                    opts: [
+                        "A. kì đầu của nguyên phân.",
+                        "B. kì đầu I của giảm phân.",
+                        "C. kì giữa II của giảm phân.",
+                        "D. kì cuối II của giảm phân."
+                    ],
+                    ans: 1,
+                    exp: "Hiện tượng tiếp hợp và trao đổi chéo giữa các chromatid không chị em diễn ra tại kì đầu của giảm phân I (Prophase I).",
+                    sim: "Giảm phân I → Kì đầu I (Tiếp hợp cặp NST tương đồng kép → Hình thành điểm bắt chéo Chiasma)."
+                },
+                {
+                    q: "Câu 7: Tần số hoán vị gene được xác định bằng",
+                    level: "NB",
+                    opts: [
+                        "A. tổng tỉ lệ các giao tử liên kết.",
+                        "B. hiệu tỉ lệ giao tử liên kết và giao tử hoán vị.",
+                        "C. tổng tỉ lệ các giao tử tái tổ hợp.",
+                        "D. tỉ lệ giao tử có allele trội."
+                    ],
+                    ans: 2,
+                    exp: "Tần số hoán vị gene (f) bằng tổng tỉ lệ phần trăm của tất cả các loại giao tử tái tổ hợp (giao tử hoán vị) được tạo ra.",
+                    sim: "Công thức: f = %Giao tử hoán vị 1 + %Giao tử hoán vị 2 (Ví dụ: %Bv + %bV)."
+                },
+                {
+                    q: "Câu 8: Tần số hoán vị gene giữa hai gene có giá trị",
+                    level: "NB",
+                    opts: [
+                        "A. luôn lớn hơn 50%.",
+                        "B. luôn bằng 50%.",
+                        "C. nhỏ hơn hoặc bằng 50%.",
+                        "D. luôn nhỏ hơn 1%."
+                    ],
+                    ans: 2,
+                    exp: "Do trao đổi chéo chỉ xảy ra giữa 2 trong 4 chromatid của cặp NST tương đồng kép (tối đa 50% số giao tử mang đoạn trao đổi), nên tần số hoán vị gene không bao giờ vượt quá 50% (f ≤ 50%).",
+                    sim: "1 tế bào giảm phân có TĐC → 4 giao tử: 2 liên kết (50%) + 2 hoán vị (50%). Nếu 100% tế bào đều TĐC → f_max = 50%."
+                },
+                {
+                    q: "Câu 9: Trên bản đồ liên kết, 1% tần số hoán vị gene tương ứng với",
+                    level: "NB",
+                    opts: ["A. 1 nm.", "B. 1 Mb.", "C. 1 cM.", "D. 10 cM."],
+                    ans: 2,
+                    exp: "Đơn vị đo khoảng cách di truyền trên bản đồ gene là centiMorgan (cM), trong đó 1% tần số hoán vị gene = 1 cM.",
+                    sim: "Quy đổi: f = 17%  ⇔  Khoảng cách giữa 2 gene = 17 cM."
+                },
+                {
+                    q: "Câu 10: Bản đồ di truyền là",
+                    level: "NB",
+                    opts: [
+                        "A. sơ đồ biểu diễn số lượng nucleotide của NST.",
+                        "B. sơ đồ biểu diễn cấu trúc hóa học của DNA.",
+                        "C. sơ đồ biểu diễn trật tự sắp xếp và khoảng cách tương đối giữa các gene trên NST.",
+                        "D. sơ đồ biểu diễn số lượng NST của một loài."
+                    ],
+                    ans: 2,
+                    exp: "Bản đồ di truyền (bản đồ liên kết) cho biết vị trí tương đối (trật tự sắp xếp và khoảng cách tính bằng cM) của các gene cùng nằm trên một nhiễm sắc thể.",
+                    sim: "Ví dụ bản đồ NST số II ruồi giấm:  [b] ─── 17 cM ─── [vg]"
+                },
+                {
+                    q: "Câu 11: Ở ruồi giấm, allele B quy định thân xám trội hoàn toàn so với b quy định thân đen; allele V quy định cánh dài trội hoàn toàn so với v quy định cánh cụt. Một ruồi có kiểu gene BV//bv được lai phân tích. Nếu hai gene liên kết hoàn toàn, đời con có tỉ lệ kiểu hình là",
+                    level: "TH",
+                    opts: [
+                        "A. 1 thân xám, cánh dài : 1 thân xám, cánh cụt.",
+                        "B. 1 thân xám, cánh dài : 1 thân đen, cánh dài.",
+                        "C. 1 thân xám, cánh dài : 1 thân đen, cánh cụt.",
+                        "D. 1 thân xám, cánh cụt : 1 thân đen, cánh dài."
+                    ],
+                    ans: 2,
+                    exp: "P: BV//bv × bv//bv. Liên kết hoàn toàn nên BV//bv cho 2 giao tử (1 BV : 1 bv), cơ thể bv//bv cho 1 giao tử bv. Đời con: 1 BV//bv (xám, dài) : 1 bv//bv (đen, cụt).",
+                    sim: "Giao tử P: (1 BV : 1 bv) × 1 bv  →  Fa: 50% BV//bv (Xám, dài) : 50% bv//bv (Đen, cụt)."
+                },
+                {
+                    q: "Câu 12: Một cá thể có kiểu gene BV//bv giảm phân tạo ra 4 loại giao tử với tỉ lệ: 41,5% BV : 41,5% bv : 8,5% Bv : 8,5% bV. Nhận xét nào sau đây đúng?",
+                    level: "TH",
+                    opts: [
+                        "A. Hai gene phân li độc lập.",
+                        "B. Hai gene liên kết hoàn toàn.",
+                        "C. Hai gene liên kết không hoàn toàn và tần số hoán vị gene là 17%.",
+                        "D. Hai gene nằm trên hai cặp NST khác nhau và tần số hoán vị là 17%."
+                    ],
+                    ans: 2,
+                    exp: "Tỉ lệ các giao tử không bằng nhau (41,5% ≠ 8,5%) chứng tỏ hai gene liên kết không hoàn toàn. Giao tử tái tổ hợp là Bv và bV → Tần số hoán vị f = 8,5% + 8,5% = 17%.",
+                    sim: "Giao tử liên kết: BV = bv = (100% - 17%)/2 = 41,5% | Giao tử hoán vị: Bv = bV = 17%/2 = 8,5%."
+                },
+                {
+                    q: "Câu 13: Một cá thể BV//bv có tần số hoán vị gene là 20%. Tỉ lệ các loại giao tử được tạo ra là",
+                    level: "TH",
+                    opts: [
+                        "A. BV = bv = 20%; Bv = bV = 30%.",
+                        "B. BV = bv = 40%; Bv = bV = 10%.",
+                        "C. BV = bv = 50%; Bv = bV = 0%.",
+                        "D. BV = Bv = 40%; bv = bV = 10%."
+                    ],
+                    ans: 1,
+                    exp: "Với kiểu gene dị hợp đều BV//bv và f = 20%: Mỗi giao tử hoán vị Bv = bV = f/2 = 10%. Mỗi giao tử liên kết BV = bv = (100% - 20%)/2 = 40%.",
+                    sim: "f = 20% → Giao tử HV: Bv = bV = 10% | Giao tử LK: BV = bv = 50% - 10% = 40%."
+                },
+                {
+                    q: "Câu 14: Trong giảm phân của một cá thể có kiểu gene BV//bv, nếu xảy ra trao đổi chéo giữa hai chromatid không chị em thì có thể hình thành các giao tử nào sau đây?",
+                    level: "TH",
+                    opts: ["A. Chỉ BV và bV.", "B. Chỉ BB và vv.", "C. Bv và bV.", "D. BV và Bv."],
+                    ans: 2,
+                    exp: "Ngoài 2 giao tử liên kết (BV, bv) từ 2 chromatid không trao đổi chéo, 2 chromatid tham gia trao đổi chéo sẽ tạo ra cặp giao tử tái tổ hợp mới là Bv và bV.",
+                    sim: "4 chromatid: [BV] (không TĐC), [Bv] (TĐC), [bV] (TĐC), [bv] (không TĐC)."
+                },
+                {
+                    q: "Câu 15: Tại sao tần số hoán vị gene giữa hai gene càng lớn thì khoảng cách tương đối giữa hai gene trên bản đồ di truyền càng lớn?",
+                    level: "TH",
+                    opts: [
+                        "A. Vì hai gene càng xa nhau thì càng có nhiều allele trội.",
+                        "B. Vì gene càng xa nhau thì số lượng nucleotide càng nhỏ.",
+                        "C. Vì khoảng cách giữa hai gene càng lớn thì xác suất xảy ra trao đổi chéo giữa chúng càng cao.",
+                        "D. Vì hai gene càng xa nhau thì chúng càng dễ nằm trên hai NST khác nhau."
+                    ],
+                    ans: 2,
+                    exp: "Điểm trao đổi chéo xảy ra ngẫu nhiên dọc theo chiều dài NST. Hai gene nằm càng xa nhau thì vùng DNA nằm giữa chúng càng dài, làm tăng xác suất xuất hiện điểm trao đổi chéo ở giữa.",
+                    sim: "Gần nhau: [A]─[B] (Ít điểm TĐC rơi vào giữa)  |  Xa nhau: [A]─────────[C] (Nhiều điểm TĐC rơi vào giữa)."
+                },
+                {
+                    q: "Câu 16: Một loài có hai gene A và B cùng nằm trên một NST. Khi lai phân tích cá thể dị hợp, đời con xuất hiện chủ yếu hai kiểu hình giống bố mẹ và một số ít kiểu hình mới. Điều này chứng tỏ",
+                    level: "TH",
+                    opts: [
+                        "A. hai gene phân li độc lập.",
+                        "B. hai gene liên kết không hoàn toàn và đã xảy ra hoán vị gene.",
+                        "C. hai gene nằm trên hai NST khác nhau.",
+                        "D. không xảy ra trao đổi chéo trong giảm phân."
+                    ],
+                    ans: 1,
+                    exp: "Nếu phân li độc lập, 4 kiểu hình sẽ bằng nhau (1:1:1:1). Việc chiếm đa số kiểu hình giống P (>50%) kèm tỉ lệ nhỏ kiểu hình tái tổ hợp (<50%) là dấu hiệu đặc trưng của hoán vị gene.",
+                    sim: "Fa: Nhóm giống P (chiếm đa số) + Nhóm tái tổ hợp (chiếm thiểu số)  →  Liên kết không hoàn toàn."
+                },
+                {
+                    q: "Câu 17: Ý nghĩa quan trọng của hoán vị gene đối với tiến hóa và chọn giống là",
+                    level: "TH",
+                    opts: [
+                        "A. làm giảm sự đa dạng di truyền của quần thể.",
+                        "B. làm cho các gene có lợi luôn di truyền cùng nhau.",
+                        "C. tạo ra các tổ hợp gene mới, cung cấp nguyên liệu cho tiến hóa và chọn giống.",
+                        "D. ngăn cản hoàn toàn sự xuất hiện biến dị tổ hợp."
+                    ],
+                    ans: 2,
+                    exp: "Hoán vị gene phá vỡ các nhóm liên kết cũ, tổ hợp lại các allele khác nhau trên cùng một NST, tạo nguồn biến dị tổ hợp phong phú cho chọn giống và tiến hóa.",
+                    sim: "Tổ hợp có hại [A_b] + [a_B]  →  Hoán vị gene  →  Tổ hợp quý [A_B] được chọn giữ lại."
+                },
+                {
+                    q: "Câu 18: Ở ruồi giấm, phép lai phân tích một ruồi cái F₁ có kiểu gene BV//bv thu được đời con: 41,5% thân xám, cánh dài; 41,5% thân đen, cánh cụt; 8,5% thân xám, cánh cụt; 8,5% thân đen, cánh dài. Tần số hoán vị gene giữa hai gene B và V là",
+                    level: "VD",
+                    opts: ["A. 8,5%.", "B. 16%.", "C. 17%.", "D. 41,5%."],
+                    ans: 2,
+                    exp: "Trong phép lai phân tích (× bv//bv), tỉ lệ kiểu hình đời con phản ánh trực tiếp tỉ lệ giao tử của ruồi cái F₁. Hai kiểu hình tái tổ hợp là thân xám, cánh cụt (8,5%) và thân đen, cánh dài (8,5%). Vậy f = 8,5% + 8,5% = 17%.",
+                    sim: "f = %Xám, cụt (Bv/bv) + %Đen, dài (bV/bv) = 8,5% + 8,5% = 17%."
+                },
+                {
+                    q: "Câu 19: Ba gene A, B và C nằm trên cùng một NST. Khoảng cách giữa A và B là 12 cM, giữa B và C là 8 cM. Nếu B nằm giữa A và C thì khoảng cách giữa A và C trên bản đồ di truyền là",
+                    level: "VD",
+                    opts: ["A. 4 cM.", "B. 8 cM.", "C. 20 cM.", "D. 96 cM."],
+                    ans: 2,
+                    exp: "Vì B nằm giữa A và C theo trật tự A — B — C, nên khoảng cách AC bằng tổng khoảng cách AB và BC: 12 cM + 8 cM = 20 cM.",
+                    map: { nodes: ["A", "B", "C"], dists: ["12 cM", "8 cM"], total: "AC = 12 + 8 = 20 cM" }
+                },
+                {
+                    q: "Câu 20: Một cá thể có kiểu gene AB//ab. Khi lai phân tích, thu được 1000 cá thể đời con, trong đó có 160 cá thể mang kiểu hình tái tổ hợp. Tần số hoán vị gene và khoảng cách tương đối giữa hai gene trên bản đồ di truyền lần lượt là",
+                    level: "VD",
+                    opts: ["A. 8% và 8 cM.", "B. 16% và 16 cM.", "C. 32% và 32 cM.", "D. 84% và 84 cM."],
+                    ans: 1,
+                    exp: "Tần số hoán vị gene f = (Số cá thể tái tổ hợp / Tổng số cá thể đời con) × 100% = (160 / 1000) × 100% = 16%. Vì 1% = 1 cM nên khoảng cách là 16 cM.",
+                    sim: "f = 160 / 1000 = 0,16 = 16%  →  Khoảng cách bản đồ = 16 cM."
+                }
+            ],
+            p2: [
+                {
+                    q: "Câu 1 [NB]: Ở ruồi giấm, hai gene B và V cùng nằm trên một NST. Cá thể F₁ có kiểu gene BV//bv được lai phân tích trong điều kiện hai gene liên kết hoàn toàn.",
+                    items: [
+                        { text: "a) Cá thể F₁ tạo ra hai loại giao tử là BV và bv.", ans: true, exp: "Đúng. Liên kết hoàn toàn không có trao đổi chéo nên BV//bv chỉ cho 2 loại giao tử liên kết là BV và bv." },
+                        { text: "b) Hai gene B và V nằm trên hai cặp NST tương đồng khác nhau.", ans: false, exp: "Sai. Đề bài nêu rõ hai gene B và V cùng nằm trên một NST (cùng một cặp NST tương đồng)." },
+                        { text: "c) Đời con của phép lai phân tích có thể xuất hiện bốn kiểu hình với tỉ lệ bằng nhau.", ans: false, exp: "Sai. Liên kết hoàn toàn khi lai phân tích chỉ cho 2 kiểu hình với tỉ lệ 1 : 1 (chỉ phân li độc lập mới cho 1 : 1 : 1 : 1)." },
+                        { text: "d) Cơ sở tế bào học của liên kết gene là các gene nằm trên cùng một NST nên thường phân li cùng nhau trong giảm phân.", ans: true, exp: "Đúng. Các gene trên cùng một NST tạo thành một nhóm gene liên kết và di truyền cùng nhau." }
+                    ]
+                },
+                {
+                    q: "Câu 2 [TH]: Một cá thể có kiểu gene BV//bv tạo ra 4 loại giao tử với tỉ lệ 41,5% BV : 41,5% bv : 8,5% Bv : 8,5% bV.",
+                    items: [
+                        { text: "a) BV và bv là các giao tử liên kết.", ans: true, exp: "Đúng. Kiểu gene BV//bv mang hai NST chứa tổ hợp gốc là BV và bv, đồng thời chiếm tỉ lệ lớn (41,5% > 25%)." },
+                        { text: "b) Bv và bV là các giao tử tái tổ hợp.", ans: true, exp: "Đúng. Bv và bV được hình thành do trao đổi chéo giữa B/b và V/v, mỗi loại chiếm 8,5% (< 25%)." },
+                        { text: "c) Tần số hoán vị gene giữa B và V là 8,5%.", ans: false, exp: "Sai. 8,5% chỉ là tỉ lệ của 1 loại giao tử hoán vị. Tần số hoán vị phải bằng tổng cả 2 loại: 8,5% + 8,5% = 17%." },
+                        { text: "d) Tần số hoán vị gene giữa B và V là 17%, tương ứng khoảng cách 17 cM trên bản đồ liên kết.", ans: true, exp: "Đúng. f = 8,5% × 2 = 17%, quy đổi ra bản đồ di truyền là 17 cM." }
+                    ]
+                },
+                {
+                    q: "Câu 3 [TH]: Về hiện tượng hoán vị gene, mỗi nhận định sau đây là Đúng hay Sai?",
+                    items: [
+                        { text: "a) Hoán vị gene xảy ra do trao đổi chéo giữa các chromatid không chị em của cặp NST tương đồng.", ans: true, exp: "Đúng. Chỉ trao đổi chéo giữa 2 chromatid khác nguồn gốc (không chị em) mới tạo ra sự hoán đổi allele." },
+                        { text: "b) Hoán vị gene thường xảy ra ở kì đầu I của giảm phân.", ans: true, exp: "Đúng. Đây là thời điểm các NST tương đồng kép tiếp hợp theo chiều dọc." },
+                        { text: "c) Hoán vị gene luôn tạo ra số giao tử tái tổ hợp chiếm đúng 50%.", ans: false, exp: "Sai. Tỉ lệ giao tử tái tổ hợp (f) dao động từ > 0% đến tối đa 50% tùy thuộc khoảng cách giữa các gene, không phải lúc nào cũng bằng 50%." },
+                        { text: "d) Hoán vị gene làm xuất hiện các tổ hợp gene mới, góp phần tạo biến dị tổ hợp.", ans: true, exp: "Đúng. Hoán vị gene sắp xếp lại các allele trên NST, làm tăng nguồn biến dị tổ hợp." }
+                    ]
+                },
+                {
+                    q: "Câu 4 [VD]: Một cá thể có kiểu gene AB//ab được lai phân tích. Đời con thu được 1000 cá thể, trong đó có 420 cá thể mang kiểu hình AB, 420 cá thể mang kiểu hình ab, 80 cá thể mang kiểu hình Ab và 80 cá thể mang kiểu hình aB.",
+                    items: [
+                        { text: "a) Hai kiểu hình AB và ab là hai kiểu hình parental (giống bố mẹ).", ans: true, exp: "Đúng. AB và ab tương ứng với hai giao tử liên kết gốc của cá thể AB//ab, chiếm 420 + 420 = 840 cá thể (84%)." },
+                        { text: "b) Hai kiểu hình Ab và aB là các kiểu hình tái tổ hợp.", ans: true, exp: "Đúng. Ab và aB sinh ra từ hai giao tử hoán vị Ab và aB, chiếm 80 + 80 = 160 cá thể." },
+                        { text: "c) Tần số hoán vị gene giữa A và B là 8%.", ans: false, exp: "Sai. Tần số hoán vị f = (80 + 80) / 1000 = 160 / 1000 = 16% (8% chỉ là tỉ lệ của riêng Ab hoặc aB)." },
+                        { text: "d) Khoảng cách giữa A và B trên bản đồ liên kết là 92 cM.", ans: false, exp: "Sai. Khoảng cách bằng tần số hoán vị f = 16% = 16 cM (tần số hoán vị không bao giờ vượt quá 50 cM)." }
+                    ]
+                },
+                {
+                    q: "Câu 5 [VD]: Về quan điểm của Mendel và Morgan đối với các quy luật di truyền, mỗi nhận định sau đây là Đúng hay Sai?",
+                    items: [
+                        { text: "a) Theo Mendel, các nhân tố di truyền tồn tại riêng rẽ, không pha trộn và có thể phân li độc lập.", ans: true, exp: "Đúng. Đây là nội dung cốt lõi của quy luật phân li và phân li độc lập của Mendel." },
+                        { text: "b) Theo Morgan, các gene nằm trên cùng một NST thường có xu hướng di truyền cùng nhau.", ans: true, exp: "Đúng. Morgan đã phát hiện ra quy luật liên kết gene bổ sung cho quy luật của Mendel." },
+                        { text: "c) Theo Morgan, mọi gene đều phân li độc lập với nhau trong quá trình giảm phân.", ans: false, exp: "Sai. Chỉ các gene nằm trên các cặp NST tương đồng khác nhau mới phân li độc lập; các gene trên cùng một NST sẽ di truyền liên kết." },
+                        { text: "d) Tần số hoán vị gene có thể được sử dụng để xác định vị trí tương đối của các gene trên NST.", ans: true, exp: "Đúng. Nhờ tần số hoán vị gene (1% = 1 cM), Morgan và học trò (Sturtevant) đã lập được bản đồ di truyền đầu tiên." }
+                    ]
+                }
+            ],
+            p3: [
+                {
+                    q: "Câu 1 [NB]: Một cá thể có kiểu gene BV//bv, biết hai gene liên kết hoàn toàn. Cá thể này tạo ra bao nhiêu loại giao tử?",
+                    ans: ["2"],
+                    exp: "Vì hai gene liên kết hoàn toàn (không có hoán vị gene) nên cơ thể BV//bv chỉ tạo ra đúng 2 loại giao tử là BV và bv.",
+                    sim: "BV//bv  →  Giao tử: BV (50%) và bv (50%)  →  Tổng: 2 loại."
+                },
+                {
+                    q: "Câu 2 [TH]: Một cá thể có kiểu gene AB//ab tạo ra 4 loại giao tử với tỉ lệ: 42% AB, 42% ab, 8% Ab, 8% aB. Tần số hoán vị gene giữa hai gene A và B là bao nhiêu phần trăm? (Chỉ nhập số)",
+                    ans: ["16", "16%"],
+                    exp: "Hai giao tử tái tổ hợp là Ab (8%) và aB (8%). Tần số hoán vị gene f = 8% + 8% = 16%.",
+                    sim: "f = %Ab + %aB = 8% + 8% = 16 (%)."
+                },
+                {
+                    q: "Câu 3 [TH]: Một cá thể có kiểu gene MN//mn tạo ra giao tử tái tổ hợp Mn và mN, mỗi loại chiếm 12%. Tần số hoán vị gene giữa M và N là bao nhiêu phần trăm? (Chỉ nhập số)",
+                    ans: ["24", "24%"],
+                    exp: "Mỗi giao tử hoán vị chiếm f/2 = 12% → Tần số hoán vị gene f = 12% × 2 = 24%.",
+                    sim: "f = 12% (Mn) + 12% (mN) = 24 (%)."
+                },
+                {
+                    q: "Câu 4 [VD]: Trong một phép lai phân tích, đời con gồm 2000 cá thể. Có 300 cá thể mang các kiểu hình tái tổ hợp. Tần số hoán vị gene giữa hai gene nghiên cứu là bao nhiêu phần trăm? (Chỉ nhập số)",
+                    ans: ["15", "15%"],
+                    exp: "Tần số hoán vị gene f = (Số cá thể tái tổ hợp / Tổng số cá thể đời con) × 100% = (300 / 2000) × 100% = 15%.",
+                    sim: "f = (300 ÷ 2000) × 100% = 0,15 × 100% = 15 (%)."
+                },
+                {
+                    q: "Câu 5 [VD]: Ba gene A, B và C nằm trên cùng một NST theo thứ tự A – B – C. Khoảng cách giữa A và B là 10 cM, giữa B và C là 15 cM. Khoảng cách giữa A và C trên bản đồ di truyền là bao nhiêu cM? (Chỉ nhập số)",
+                    ans: ["25", "25cm"],
+                    exp: "Vì B nằm giữa A và C (trật tự A — B — C) nên khoảng cách AC = AB + BC = 10 + 15 = 25 cM.",
+                    map: { nodes: ["A", "B", "C"], dists: ["10 cM", "15 cM"], total: "AC = 10 + 15 = 25 cM" }
+                }
+            ]
+        };
+
+        const TEAM = [
+            {
+                title: "Làm trang ôn tập",
+                badge: "Web",
+                badgeClass: "",
+                note: "",
+                members: [
+                    { name: "Nguyễn Chánh Thiên Phúc", task: "Thiết kế và hoàn thiện trang ôn tập" },
+                    { name: "Phương Gia Lạc", task: "Thiết kế và hoàn thiện trang ôn tập" }
+                ]
+            },
+            {
+                title: "Phần Trắc nghiệm (TN)",
+                badge: "TN",
+                badgeClass: "gold",
+                note: "Tìm đáp án và giải thích lí do (khi được đặt câu hỏi)",
+                members: [
+                    { name: "Vương Trí Khang", task: "Câu 1–4" },
+                    { name: "Tuyết Mai", task: "Câu 5–8" },
+                    { name: "Hà Tuấn Khải", task: "Câu 9–12" },
+                    { name: "Nguyễn Nhã Kỳ", task: "Câu 13–16" },
+                    { name: "Minh Châu", task: "Câu 17–20" }
+                ]
+            },
+            {
+                title: "Phần Đúng / Sai – Trả lời ngắn (Đ/S - TLN)",
+                badge: "Đ/S - TLN",
+                badgeClass: "pink",
+                note: "Tìm đáp án và giải thích lí do (khi được đặt câu hỏi)",
+                members: [
+                    { name: "Bảo Trân", task: "Câu 1" },
+                    { name: "Vòong Lập Yến", task: "Câu 2" },
+                    { name: "Tấn Tài", task: "Câu 3" },
+                    { name: "Yến Linh", task: "Câu 4" },
+                    { name: "Lê Thanh Hằng", task: "Câu 5" }
+                ]
+            }
+        ];
+
+
+    function getOwner(part, idx) {
+      const qNum = idx + 1;
+      if (part === "p1") {
+        if (qNum <= 4) return "Vương Trí Khang";
+        if (qNum <= 8) return "Tuyết Mai";
+        if (qNum <= 12) return "Hà Tuấn Khải";
+        if (qNum <= 16) return "Nguyễn Nhã Kỳ";
+        return "Minh Châu";
+      }
+      return ["Bảo Trân", "Vòong Lập Yến", "Tấn Tài", "Yến Linh", "Lê Thanh Hằng"][idx] || "";
+    }
+
+    function buildDeck(deckType) {
+      const list = [];
+      if (deckType === "all" || deckType === "p1") {
+        DATA.p1.forEach((item, i) => {
+          list.push({
+            type: "mcq",
+            level: item.level,
+            owner: getOwner("p1", i),
+            q: item.q,
+            opts: item.opts,
+            ans: item.ans,
+            exp: item.exp,
+            sim: item.sim || null,
+            map: item.map || null
+          });
+        });
+      }
+      if (deckType === "all" || deckType === "p2") {
+        DATA.p2.forEach((group, gIdx) => {
+          const lvMatch = group.q.match(/\[(NB|TH|VD)\]/);
+          const lv = lvMatch ? lvMatch[1] : "TH";
+          const ctx = group.q.replace(/^Câu \d+ \[(NB|TH|VD)\]:\s*/, "");
+          group.items.forEach((sub, sIdx) => {
+            list.push({
+              type: "tf",
+              level: lv,
+              owner: getOwner("p2", gIdx),
+              context: ctx,
+              q: `Câu ${gIdx + 1}.${sub.text}`,
+              opts: ["ĐÚNG", "SAI"],
+              ans: sub.ans ? 0 : 1,
+              exp: sub.exp,
+              sim: null,
+              map: null
+            });
+          });
+        });
+      }
+      if (deckType === "all" || deckType === "p3") {
+        DATA.p3.forEach((item, i) => {
+          const lvMatch = item.q.match(/\[(NB|TH|VD)\]/);
+          list.push({
+            type: "short",
+            level: lvMatch ? lvMatch[1] : "VD",
+            owner: getOwner("p3", i),
+            q: item.q,
+            ansList: item.ans,
+            exp: item.exp,
+            sim: item.sim || null,
+            map: item.map || null
+          });
+        });
+      }
+      return list;
+    }
+
+    /* =========================================================================
+       2. KẾT NỐI ĐA THIẾT BỊ TRỰC TIẾP (PEERJS WEBRTC - KHÔNG CẦN SERVER RIÊNG)
+       ========================================================================= */
+    const AVATARS = ["🧬", "🪰", "🔬", "🧪", "🧫", "🦠", "🧠", "⚡", "🦊", "🦉", "🐉", "🚀", "🌟", "🔥", "💎", "🎯"];
+    const PEER_PREFIX = "bioarena12-bai11-room-";
+
+    const state = {
+      mode: null, // 'host' | 'player' | 'solo'
+      pin: null,
+      myId: "p_" + Math.random().toString(36).slice(2, 9),
+      avatar: AVATARS[0],
+      peer: null,
+      hostConn: null,     // kết nối từ người chơi -> chủ phòng
+      clientConns: {},  // danh sách kết nối của chủ phòng -> các người chơi
+      room: null,         // { pin, status, deckType, timePerQ, qIndex, revealed, startedAt }
+      players: {},      // myId -> { id, name, avatar, score, correct, streak, lastQ, lastChoice, lastRight }
+      deck: [],
+      answeredCurrent: false,
+      qStartTime: Date.now(),
+      timerId: null
+    };
+
+    function showToast(msg, type = "info") {
+      const box = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      const styles = {
+        info: "border-sky-400/50 bg-slate-900/95 text-sky-200",
+        success: "border-emerald-400/50 bg-slate-900/95 text-emerald-300",
+        error: "border-rose-400/50 bg-slate-900/95 text-rose-300",
+        warn: "border-amber-400/50 bg-slate-900/95 text-amber-300"
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-semibold animate-pop ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 250); }, 3200);
+    }
+
+    function switchView(id) {
+      ["view-home", "view-lobby", "view-game", "view-podium"].forEach(v => {
+        document.getElementById(v).classList.toggle("hidden", v !== id);
+      });
+      document.getElementById("btn-leave").classList.toggle("hidden", id === "view-home");
+    }
+
+    function toggleTeamModal(open) {
+      const modal = document.getElementById("team-modal");
+      modal.classList.toggle("hidden", !open);
+      modal.classList.toggle("flex", open);
+    }
+
+    function renderTeamModal() {
+      const body = document.getElementById("team-modal-body");
+      body.innerHTML = TEAM.map(g => `
+        <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="font-extrabold text-sky-300 text-base">${g.title}</h4>
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-400/30">${g.badge}</span>
+          </div>
+          ${g.note ? `<p class="text-xs text-slate-400 mb-3">${g.note}</p>` : ""}
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+            ${g.members.map(m => `
+              <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800/90">
+                <div class="font-bold text-white text-sm">${m.name}</div>
+                <div class="text-xs text-slate-400 mt-0.5">${m.task}</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderAvatarPicker() {
+      const picker = document.getElementById("avatar-picker");
+      picker.innerHTML = AVATARS.map((av, i) => `
+        <button type="button" data-av="${av}"
+          class="av-btn py-2.5 rounded-xl text-xl flex items-center justify-center border transition ${i === 0 ? 'bg-sky-500/25 border-sky-400 scale-105' : 'bg-slate-950/70 border-slate-800 hover:border-slate-600'}">
+          ${av}
+        </button>
+      `).join("");
+      picker.querySelectorAll(".av-btn").forEach(btn => {
+        btn.onclick = () => {
+          state.avatar = btn.dataset.av;
+          picker.querySelectorAll(".av-btn").forEach(b => b.className = "av-btn py-2.5 rounded-xl text-xl flex items-center justify-center border transition bg-slate-950/70 border-slate-800 hover:border-slate-600");
+          btn.className = "av-btn py-2.5 rounded-xl text-xl flex items-center justify-center border transition bg-sky-500/25 border-sky-400 scale-105";
+        };
+      });
+    }
+
+    // Tự động điền PIN nếu mở từ Link mời (?pin=123456 hoặc #pin=123456)
+    function checkUrlPin() {
+      try {
+        const url = new URL(window.location.href);
+        let pin = (url.searchParams.get("pin") || "").replace(/\D/g, "").slice(0, 6);
+        if (pin.length < 6 && window.location.hash) {
+          const m = window.location.hash.match(/(\d{6})/);
+          if (m) pin = m[1];
+        }
+        if (pin.length === 6) {
+          document.getElementById("join-pin").value = pin;
+          showToast(`Đã nhận Mã PIN phòng ${pin} từ link mời! Nhập tên của bạn để vào chơi.`, "info");
+          setTimeout(() => document.getElementById("join-name").focus(), 120);
+        }
+      } catch (e) {}
+    }
+
+    /* =========================================================================
+       3. TẠO PHÒNG (HOST) & ĐỒNG BỘ TRẠNG THÁI ĐẾN TẤT CẢ THIẾT BỊ
+       ========================================================================= */
+    function broadcastState() {
+      const payload = {
+        type: "STATE",
+        room: state.room,
+        players: state.players
+      };
+      Object.values(state.clientConns).forEach(conn => {
+        if (conn && conn.open) {
+          try { conn.send(payload); } catch (e) {}
+        }
+      });
+      onStateUpdated();
+    }
+
+    const HOST_PASSWORD = "311009";
+
+    function createHostRoom() {
+      const passInput = document.getElementById("host-pass");
+      const enteredPass = String(passInput ? passInput.value : "").trim();
+      if (enteredPass !== HOST_PASSWORD) {
+        showToast("❌ Sai mật khẩu Chủ phòng! Vui lòng nhập đúng mật khẩu để tạo phòng.", "error");
+        if (passInput) {
+          passInput.focus();
+          passInput.select();
+        }
+        return;
+      }
+
+      const btn = document.getElementById("btn-create");
+      btn.disabled = true;
+      btn.textContent = "⏳ Đang mở phòng đa thiết bị...";
+
+      const pin = String(Math.floor(100000 + Math.random() * 900000));
+      const deckType = document.getElementById("host-deck").value;
+      const timePerQ = Number(document.getElementById("host-time").value);
+
+      if (state.peer) { try { state.peer.destroy(); } catch (e) {} }
+
+      const peer = new Peer(PEER_PREFIX + pin, {
+        debug: 0,
+        config: {
+          iceServers: [
+            { urls: "stun:stun.l.google.com:19302" },
+            { urls: "stun:stun1.l.google.com:19302" }
+          ]
+        }
+      });
+
+      peer.on("open", () => {
+        state.peer = peer;
+        state.mode = "host";
+        state.pin = pin;
+        state.clientConns = {};
+        state.players = {};
+        state.deck = buildDeck(deckType);
+        state.room = {
+          pin,
+          status: "lobby",
+          deckType,
+          totalQ: state.deck.length,
+          timePerQ,
+          qIndex: 0,
+          revealed: false,
+          startedAt: Date.now()
+        };
+
+        btn.disabled = false;
+        btn.textContent = "✨ TẠO PHÒNG ĐA THIẾT BỊ";
+        showToast(`Đã mở phòng ${pin}! Chia sẻ mã PIN hoặc Link mời cho người chơi.`, "success");
+        onStateUpdated();
+      });
+
+      peer.on("connection", (conn) => {
+        conn.on("data", (msg) => {
+          if (!msg || typeof msg !== "object") return;
+          if (msg.type === "JOIN" && msg.player) {
+            state.clientConns[msg.player.id] = conn;
+            state.players[msg.player.id] = {
+              id: msg.player.id,
+              name: String(msg.player.name || "Người chơi").slice(0, 24),
+              avatar: msg.player.avatar || "🧬",
+              score: 0,
+              correct: 0,
+              streak: 0,
+              lastQ: -1,
+              lastChoice: null,
+              lastRight: false
+            };
+            broadcastState();
+          } else if (msg.type === "ANSWER" && msg.playerId && state.players[msg.playerId]) {
+            const p = state.players[msg.playerId];
+            if (p.lastQ === msg.qIndex) return;
+            p.lastQ = msg.qIndex;
+            p.lastChoice = msg.choice;
+            p.lastRight = !!msg.isRight;
+            if (msg.isRight) {
+              p.score += msg.gained || 1000;
+              p.correct += 1;
+              p.streak += 1;
+            } else {
+              p.streak = 0;
+            }
+            broadcastState();
+          }
+        });
+
+        conn.on("close", () => {
+          // Giữ lại điểm nếu đang chơi, chỉ xóa nếu còn ở sảnh chờ
+          if (state.room?.status === "lobby") {
+            for (const [pid, c] of Object.entries(state.clientConns)) {
+              if (c === conn) {
+                delete state.clientConns[pid];
+                delete state.players[pid];
+                broadcastState();
+                break;
+              }
+            }
+          }
+        });
+      });
+
+      peer.on("error", (err) => {
+        console.error(err);
+        btn.disabled = false;
+        btn.textContent = "✨ TẠO PHÒNG ĐA THIẾT BỊ";
+        showToast("Lỗi kết nối mạng khi tạo phòng. Vui lòng thử bấm lại!", "error");
+      });
+    }
+
+    /* =========================================================================
+       4. THAM GIA PHÒNG TỪ THIẾT BỊ KHÁC (PLAYER)
+       ========================================================================= */
+    function joinPlayerRoom() {
+      const pinInput = document.getElementById("join-pin");
+      const nameInput = document.getElementById("join-name");
+      const btn = document.getElementById("btn-join");
+
+      const pin = String(pinInput.value || "").replace(/\D/g, "").slice(0, 6);
+      pinInput.value = pin;
+      const name = String(nameInput.value || "").trim();
+
+      if (pin.length !== 6) {
+        showToast("Vui lòng nhập đúng Mã PIN 6 chữ số!", "error");
+        pinInput.focus();
+        return;
+      }
+      if (!name) {
+        showToast("Vui lòng nhập Tên hiển thị của bạn!", "error");
+        nameInput.focus();
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "⏳ Đang kết nối tới phòng...";
+
+      if (state.peer) { try { state.peer.destroy(); } catch (e) {} }
+
+      const peer = new Peer({
+        debug: 0,
+        config: {
+          iceServers: [
+            { urls: "stun:stun.l.google.com:19302" },
+            { urls: "stun:stun1.l.google.com:19302" }
+          ]
+        }
+      });
+
+      let connected = false;
+      const timeout = setTimeout(() => {
+        if (!connected) {
+          btn.disabled = false;
+          btn.textContent = "🚀 VÀO PHÒNG CHƠI NGAY";
+          try { peer.destroy(); } catch (e) {}
+          showToast(`Không tìm thấy phòng ${pin} hoặc chủ phòng chưa mở. Hãy kiểm tra lại mã PIN!`, "error");
+        }
+      }, 9000);
+
+      peer.on("open", () => {
+        const conn = peer.connect(PEER_PREFIX + pin, { reliable: true });
+
+        conn.on("open", () => {
+          connected = true;
+          clearTimeout(timeout);
+          state.peer = peer;
+          state.hostConn = conn;
+          state.mode = "player";
+          state.pin = pin;
+
+          conn.send({
+            type: "JOIN",
+            player: {
+              id: state.myId,
+              name,
+              avatar: state.avatar
+            }
+          });
+
+          btn.disabled = false;
+          btn.textContent = "🚀 VÀO PHÒNG CHƠI NGAY";
+          showToast(`🎉 Đã vào phòng ${pin} thành công!`, "success");
+        });
+
+        conn.on("data", (msg) => {
+          if (msg?.type === "STATE" && msg.room) {
+            const prevQ = state.room?.qIndex;
+            const prevStatus = state.room?.status;
+            state.room = msg.room;
+            state.players = msg.players || {};
+            if (!state.deck.length || prevStatus === undefined) {
+              state.deck = buildDeck(state.room.deckType || "all");
+            }
+            if (prevStatus !== "playing" || prevQ !== state.room.qIndex) {
+              state.answeredCurrent = false;
+              state.qStartTime = Date.now();
+            }
+            onStateUpdated();
+          }
+        });
+
+        conn.on("close", () => {
+          showToast("Mất kết nối với chủ phòng.", "warn");
+          leaveRoom();
+        });
+      });
+
+      peer.on("error", () => {
+        clearTimeout(timeout);
+        btn.disabled = false;
+        btn.textContent = "🚀 VÀO PHÒNG CHƠI NGAY";
+        showToast(`Không kết nối được phòng ${pin}. Kiểm tra mạng và mã PIN nhé!`, "error");
+      });
+    }
+
+    // Chế độ tự luyện tập 1 mình (không cần mạng P2P)
+    function startSoloMode() {
+      const deckType = document.getElementById("host-deck").value;
+      const timePerQ = Number(document.getElementById("host-time").value);
+      state.mode = "solo";
+      state.pin = "SOLO";
+      state.deck = buildDeck(deckType);
+      state.answeredCurrent = false;
+      state.qStartTime = Date.now();
+      state.players = {
+        [state.myId]: {
+          id: state.myId,
+          name: document.getElementById("join-name").value.trim() || "Bạn",
+          avatar: state.avatar,
+          score: 0,
+          correct: 0,
+          streak: 0,
+          lastQ: -1
+        }
+      };
+      state.room = {
+        pin: "SOLO",
+        status: "playing",
+        deckType,
+        totalQ: state.deck.length,
+        timePerQ,
+        qIndex: 0,
+        revealed: false,
+        startedAt: Date.now()
+      };
+      onStateUpdated();
+    }
+
+    /* =========================================================================
+       5. CẬP NHẬT GIAO DIỆN THEO TRẠNG THÁI PHÒNG
+       ========================================================================= */
+    let lastRenderedKey = "";
+
+    function onStateUpdated() {
+      const r = state.room;
+      if (!r) return;
+
+      if (r.status === "lobby") {
+        switchView("view-lobby");
+        document.getElementById("lobby-pin").textContent = r.pin;
+        document.getElementById("lobby-info").textContent = `Bộ đề: ${r.totalQ} ý câu hỏi • Thời gian: ${r.timePerQ}s/câu`;
+        const inviteUrl = buildInviteUrl(r.pin);
+        const linkInp = document.getElementById("lobby-link-input");
+        if (linkInp) linkInp.value = inviteUrl;
+        const fileWarn = document.getElementById("lobby-file-warn");
+        if (fileWarn) fileWarn.classList.toggle("hidden", window.location.protocol !== "file:");
+
+        const isHost = state.mode === "host";
+        document.getElementById("btn-host-start").classList.toggle("hidden", !isHost);
+        document.getElementById("lobby-wait-text").classList.toggle("hidden", isHost);
+
+        const list = Object.values(state.players);
+        document.getElementById("lobby-count").textContent = `${list.length} người`;
+        const grid = document.getElementById("lobby-players");
+        grid.innerHTML = list.length
+          ? list.map(p => `
+              <div class="flex items-center gap-2.5 p-3 rounded-xl bg-slate-900/90 border ${p.id === state.myId ? 'border-sky-400 bg-sky-500/10' : 'border-slate-800'} animate-pop">
+                <span class="text-2xl">${p.avatar}</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-white truncate">${p.name}</div>
+                  <div class="text-[10px] text-emerald-400 font-semibold">${p.id === state.myId ? "Bạn" : "Đã sẵn sàng"}</div>
+                </div>
+              </div>
+            `).join("")
+          : `<div class="col-span-full text-center py-8 text-slate-400 text-sm">Chưa có người chơi nào. Hãy bấm <strong>Sao chép Link mời</strong> gửi cho bạn bè!</div>`;
+      }
+
+      if (r.status === "playing") {
+        switchView("view-game");
+        renderGameScreen();
+        renderLeaderboard();
+      }
+
+      if (r.status === "finished") {
+        stopTimer();
+        switchView("view-podium");
+        renderPodium();
+        triggerCrossingOver();
+      }
+    }
+
+    function renderGameScreen() {
+      const r = state.room;
+      const qObj = state.deck[r.qIndex];
+      if (!qObj) return;
+
+      const isHost = state.mode === "host";
+      document.getElementById("hud-player").classList.toggle("hidden", isHost);
+      document.getElementById("hud-host").classList.toggle("hidden", !isHost);
+      document.getElementById("host-panel").classList.toggle("hidden", !isHost);
+
+      document.getElementById("game-q-num").textContent = `Câu ${r.qIndex + 1} / ${state.deck.length}`;
+      document.getElementById("game-q-level").textContent = qObj.level;
+      document.getElementById("game-q-owner").textContent = qObj.owner ? `Phụ trách: ${qObj.owner}` : "";
+
+      const ctxEl = document.getElementById("q-context");
+      if (qObj.context) {
+        ctxEl.textContent = `Dữ kiện: ${qObj.context}`;
+        ctxEl.classList.remove("hidden");
+      } else {
+        ctxEl.classList.add("hidden");
+      }
+      document.getElementById("q-title").textContent = qObj.q;
+
+      const renderKey = `${r.qIndex}_${r.revealed}_${state.answeredCurrent}`;
+      if (renderKey !== lastRenderedKey) {
+        lastRenderedKey = renderKey;
+        renderAnswerArea(qObj, isHost, r.revealed);
+        if (!r.revealed) {
+          startTimer(r.timePerQ, r.startedAt);
+        } else {
+          stopTimer();
+        }
+      }
+
+      if (isHost) {
+        const players = Object.values(state.players);
+        const answered = players.filter(p => p.lastQ === r.qIndex);
+        document.getElementById("hud-answered").textContent = `${answered.length} / ${players.length}`;
+        renderHostChart(qObj, players, answered, r.revealed);
+
+        const hostExp = document.getElementById("host-exp");
+        if (r.revealed) {
+          hostExp.innerHTML = buildExpHTML(qObj);
+          hostExp.classList.remove("hidden");
+          document.getElementById("btn-next").textContent = (r.qIndex + 1 >= state.deck.length) ? "🏆 Xem Tổng Kết" : "Câu tiếp theo ➔";
+        } else {
+          hostExp.classList.add("hidden");
+        }
+      } else {
+        const me = state.players[state.myId];
+        if (me) {
+          document.getElementById("hud-score").textContent = me.score.toLocaleString("vi-VN");
+          const stBadge = document.getElementById("hud-streak");
+          if (me.streak >= 2) {
+            stBadge.textContent = `🔥 x${me.streak}`;
+            stBadge.classList.remove("hidden");
+          } else {
+            stBadge.classList.add("hidden");
+          }
+        }
+
+        if (r.revealed && !state.answeredCurrent) {
+          state.answeredCurrent = true;
+          showPlayerFeedback(false, 0, qObj, "⏰ Hết thời gian!");
+        }
+      }
+    }
+
+    function renderAnswerArea(qObj, isHost, isRevealed) {
+      const area = document.getElementById("answer-area");
+      area.innerHTML = "";
+      if (!state.answeredCurrent) {
+        document.getElementById("player-feedback").classList.add("hidden");
+      }
+
+      if (qObj.type === "mcq" || qObj.type === "tf") {
+        const colors = [
+          "from-rose-500/20 to-rose-600/10 border-rose-400/40 hover:border-rose-400",
+          "from-sky-500/20 to-sky-600/10 border-sky-400/40 hover:border-sky-400",
+          "from-amber-500/20 to-amber-600/10 border-amber-400/40 hover:border-amber-400",
+          "from-emerald-500/20 to-emerald-600/10 border-emerald-400/40 hover:border-emerald-400"
+        ];
+        const badges = qObj.type === "tf" ? ["✓", "✕"] : ["A", "B", "C", "D"];
+        const grid = document.createElement("div");
+        grid.className = "grid grid-cols-1 sm:grid-cols-2 gap-3.5";
+
+        qObj.opts.forEach((opt, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.dataset.idx = idx;
+          let cls = `bg-gradient-to-br ${colors[idx % 4]}`;
+          if ((isHost || state.answeredCurrent) && isRevealed) {
+            cls = idx === qObj.ans
+              ? "bg-emerald-500/30 border-emerald-400 ring-2 ring-emerald-400/50"
+              : "bg-slate-900/50 border-slate-800 opacity-50";
+          }
+          btn.className = `opt-tile text-left p-4 sm:p-5 rounded-2xl border flex items-center gap-3.5 text-white font-semibold text-sm sm:text-base ${cls}`;
+          btn.innerHTML = `
+            <span class="w-9 h-9 rounded-xl bg-slate-950/80 border border-white/15 flex items-center justify-center font-black text-sm shrink-0">${badges[idx]}</span>
+            <span>${opt.replace(/^[A-D]\.\s*/, "")}</span>
+          `;
+          if (isHost || state.answeredCurrent) {
+            btn.disabled = true;
+          } else {
+            btn.onclick = () => submitAnswer(idx);
+          }
+          grid.appendChild(btn);
+        });
+        area.appendChild(grid);
+      } else {
+        const box = document.createElement("div");
+        box.className = "glass-card rounded-2xl p-6 border-amber-400/30";
+        if (isHost) {
+          box.innerHTML = `<div class="text-sm text-amber-300 font-bold">${isRevealed ? `Đáp án chuẩn: ${qObj.ansList[0]}` : "Người chơi đang nhập đáp án số trên thiết bị..."}</div>`;
+        } else {
+          box.innerHTML = `
+            <label class="block text-xs font-bold text-amber-300 uppercase mb-2">Nhập đáp án số của bạn</label>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input id="short-inp" type="text" placeholder="Nhập con số..." ${state.answeredCurrent ? "disabled" : ""}
+                class="flex-1 px-4 py-3.5 rounded-xl bg-slate-950 border border-sky-400/40 focus:border-sky-400 focus:outline-none text-white font-black text-lg" />
+              <button id="short-btn" type="button" ${state.answeredCurrent ? "disabled" : ""}
+                class="px-6 py-3.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950 font-black text-base btn-glow">
+                Gửi đáp án
+              </button>
+            </div>
+          `;
+          setTimeout(() => {
+            const inp = document.getElementById("short-inp");
+            const sub = document.getElementById("short-btn");
+            if (inp && sub && !state.answeredCurrent) {
+              inp.focus();
+              sub.onclick = () => submitAnswer(inp.value);
+              inp.onkeydown = (e) => { if (e.key === "Enter") submitAnswer(inp.value); };
+            }
+          }, 20);
+        }
+        area.appendChild(box);
+      }
+    }
+
+    function submitAnswer(rawChoice) {
+      if (state.answeredCurrent) return;
+      const r = state.room;
+      const qObj = state.deck[r.qIndex];
+      if (!qObj) return;
+
+      let isRight = false;
+      let cleanChoice = rawChoice;
+
+      if (qObj.type === "mcq" || qObj.type === "tf") {
+        isRight = Number(rawChoice) === qObj.ans;
+      } else {
+        const s = String(rawChoice || "").trim().toLowerCase().replace(",", ".").replace(/\s+/g, "");
+        if (!s) {
+          showToast("Hãy nhập câu trả lời trước khi gửi!", "warn");
+          return;
+        }
+        cleanChoice = s;
+        isRight = qObj.ansList.map(a => String(a).toLowerCase()).includes(s);
+      }
+
+      state.answeredCurrent = true;
+      let gained = 0;
+      if (isRight) {
+        const elapsed = (Date.now() - state.qStartTime) / 1000;
+        const speedBonus = Math.round(500 * Math.max(0, Math.min(1, 1 - elapsed / r.timePerQ)));
+        gained = 1000 + speedBonus;
+        triggerCrossingOver();
+      }
+
+      // Khóa nút chọn & tô màu
+      if (qObj.type === "mcq" || qObj.type === "tf") {
+        document.querySelectorAll("#answer-area .opt-tile").forEach(btn => {
+          btn.disabled = true;
+          const idx = Number(btn.dataset.idx);
+          if (idx === qObj.ans) {
+            btn.className = "opt-tile text-left p-4 sm:p-5 rounded-2xl border flex items-center gap-3.5 text-emerald-100 font-bold text-sm sm:text-base bg-emerald-500/25 border-emerald-400";
+          } else if (idx === Number(rawChoice)) {
+            btn.className = "opt-tile text-left p-4 sm:p-5 rounded-2xl border flex items-center gap-3.5 text-rose-100 font-bold text-sm sm:text-base bg-rose-500/25 border-rose-400";
+          } else {
+            btn.classList.add("opacity-45");
+          }
+        });
+      }
+
+      showPlayerFeedback(isRight, gained, qObj);
+
+      if (state.mode === "solo") {
+        const me = state.players[state.myId];
+        me.lastQ = r.qIndex;
+        if (isRight) {
+          me.score += gained;
+          me.correct += 1;
+          me.streak += 1;
+        } else {
+          me.streak = 0;
+        }
+        const noteEl = document.getElementById("fb-note");
+        if (r.qIndex + 1 < state.deck.length) {
+          noteEl.innerHTML = `<button onclick="soloNext()" class="mt-1 px-4 py-2 rounded-xl bg-sky-400 text-slate-950 font-black text-xs btn-glow">Câu tiếp theo (${r.qIndex + 2}/${state.deck.length}) ➔</button>`;
+        } else {
+          noteEl.innerHTML = `<button onclick="soloFinish()" class="mt-1 px-4 py-2 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs btn-glow">🏆 Hoàn thành & Xem kết quả</button>`;
+        }
+        onStateUpdated();
+      } else if (state.hostConn && state.hostConn.open) {
+        state.hostConn.send({
+          type: "ANSWER",
+          playerId: state.myId,
+          qIndex: r.qIndex,
+          choice: cleanChoice,
+          isRight,
+          gained
+        });
+      }
+    }
+
+    window.soloNext = function() {
+      state.room.qIndex += 1;
+      state.room.startedAt = Date.now();
+      state.answeredCurrent = false;
+      state.qStartTime = Date.now();
+      lastRenderedKey = "";
+      onStateUpdated();
+    };
+
+    window.soloFinish = function() {
+      state.room.status = "finished";
+      onStateUpdated();
+    };
+
+    function showPlayerFeedback(isRight, gained, qObj, customTitle = null) {
+      const card = document.getElementById("player-feedback");
+      card.classList.remove("hidden", "border-emerald-400/50", "border-rose-400/50");
+      card.classList.add(isRight ? "border-emerald-400/50" : "border-rose-400/50");
+      const titleEl = document.getElementById("fb-title");
+      titleEl.textContent = customTitle || (isRight ? "✓ Chính xác!" : "✗ Chưa chính xác!");
+      titleEl.className = `font-black text-lg ${isRight ? "text-emerald-400" : "text-rose-400"}`;
+      document.getElementById("fb-pts").textContent = isRight ? `+${gained.toLocaleString("vi-VN")} đ` : "+0 đ";
+      document.getElementById("fb-exp").innerHTML = buildExpHTML(qObj);
+    }
+
+    function buildExpHTML(qObj) {
+      let extra = "";
+      if (qObj.map) {
+        extra = `
+          <div class="mt-2 p-3 rounded-lg bg-slate-900/90 border border-dashed border-amber-400/40 font-mono text-xs text-amber-200">
+            <div>Sơ đồ bản đồ liên kết:</div>
+            <div class="map-bar">
+              <span class="map-node">${qObj.map.nodes[0]}</span>
+              <div class="map-seg"><span>${qObj.map.dists[0]}</span></div>
+              <span class="map-node">${qObj.map.nodes[1]}</span>
+              <div class="map-seg"><span>${qObj.map.dists[1]}</span></div>
+              <span class="map-node">${qObj.map.nodes[2]}</span>
+            </div>
+            <div class="text-emerald-400 font-bold mt-1">⇒ ${qObj.map.total}</div>
+          </div>`;
+      } else if (qObj.sim) {
+        extra = `<div class="mt-2 p-2.5 rounded-lg bg-slate-900/90 border border-dashed border-amber-400/40 font-mono text-xs text-amber-200">${qObj.sim}</div>`;
+      }
+      const ansHint = qObj.type === "short" ? `<div class="text-emerald-300 font-bold mb-1">Đáp án chuẩn: ${qObj.ansList[0]}</div>` : "";
+      return `${ansHint}<div><strong class="text-sky-300">Giải thích:</strong> ${qObj.exp}</div>${extra}`;
+    }
+
+    /* =========================================================================
+       6. ĐIỀU KHIỂN CHỦ PHÒNG & BẢNG XẾP HẠNG
+       ========================================================================= */
+    function stopTimer() {
+      if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
+    }
+
+    function startTimer(duration, startedAt) {
+      stopTimer();
+      const bar = document.getElementById("timer-bar");
+      const txt = document.getElementById("timer-text");
+      state.timerId = setInterval(() => {
+        const elapsed = (Date.now() - startedAt) / 1000;
+        const rem = Math.max(0, Math.ceil(duration - elapsed));
+        const pct = Math.max(0, Math.min(100, ((duration - elapsed) / duration) * 100));
+        bar.style.width = `${pct}%`;
+        txt.textContent = `${rem}s`;
+        if (rem <= 0) {
+          stopTimer();
+          if (state.mode === "host" && state.room && !state.room.revealed) {
+            hostReveal();
+          }
+        }
+      }, 250);
+    }
+
+    window.hostStartGame = function() {
+      if (state.mode !== "host" || !state.room) return;
+      if (Object.keys(state.players).length === 0) {
+        showToast("Chưa có người chơi nào trong phòng! Hãy chia sẻ mã PIN hoặc Link mời.", "warn");
+        return;
+      }
+      state.room.status = "playing";
+      state.room.qIndex = 0;
+      state.room.revealed = false;
+      state.room.startedAt = Date.now();
+      lastRenderedKey = "";
+      broadcastState();
+    };
+
+    window.hostReveal = function() {
+      if (state.mode !== "host" || !state.room) return;
+      stopTimer();
+      state.room.revealed = true;
+      lastRenderedKey = "";
+      triggerCrossingOver();
+      broadcastState();
+    };
+
+    window.hostNext = function() {
+      if (state.mode !== "host" || !state.room) return;
+      if (state.room.qIndex + 1 >= state.deck.length) {
+        state.room.status = "finished";
+      } else {
+        state.room.qIndex += 1;
+        state.room.revealed = false;
+        state.room.startedAt = Date.now();
+      }
+      lastRenderedKey = "";
+      broadcastState();
+    };
+
+    function renderHostChart(qObj, players, answered, revealed) {
+      const chart = document.getElementById("host-chart");
+      if (qObj.type === "mcq" || qObj.type === "tf") {
+        const labels = qObj.type === "tf" ? ["ĐÚNG", "SAI"] : ["A", "B", "C", "D"];
+        const cols = ["bg-rose-400", "bg-sky-400", "bg-amber-400", "bg-emerald-400"];
+        chart.innerHTML = labels.map((lbl, idx) => {
+          const cnt = answered.filter(p => Number(p.lastChoice) === idx).length;
+          const pct = players.length ? Math.round((cnt / players.length) * 100) : 0;
+          const ok = revealed && idx === qObj.ans;
+          return `
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs font-bold">
+                <span class="${ok ? 'text-emerald-300' : 'text-slate-300'}">Phương án ${lbl} ${ok ? '✓' : ''}</span>
+                <span class="text-slate-400">${cnt} (${pct}%)</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden">
+                <div class="h-full ${ok ? 'bg-emerald-400' : cols[idx]} transition-all duration-300" style="width:${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      } else {
+        const okCnt = answered.filter(p => p.lastRight).length;
+        const pct = players.length ? Math.round((okCnt / players.length) * 100) : 0;
+        chart.innerHTML = `<div class="p-3 rounded-xl bg-slate-900/80 text-xs sm:text-sm font-bold text-emerald-400">Trả lời đúng: ${okCnt} / ${players.length} (${pct}%)</div>`;
+      }
+    }
+
+    function renderLeaderboard() {
+      const list = Object.values(state.players).sort((a, b) => b.score - a.score);
+      document.getElementById("lb-count").textContent = `${list.length}`;
+      document.getElementById("lb-list").innerHTML = list.map((p, idx) => `
+        <div class="p-2.5 rounded-xl border ${p.id === state.myId ? 'bg-sky-500/15 border-sky-400' : 'bg-slate-900/80 border-slate-800'} flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-6 h-6 rounded-lg ${idx === 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'} font-black text-xs flex items-center justify-center shrink-0">${idx + 1}</span>
+            <span class="text-base">${p.avatar}</span>
+            <span class="text-xs font-bold text-white truncate">${p.name}</span>
+          </div>
+          <span class="text-xs font-black text-sky-400 shrink-0">${p.score.toLocaleString("vi-VN")}</span>
+        </div>
+      `).join("");
+    }
+
+    function renderPodium() {
+      const list = Object.values(state.players).sort((a, b) => b.score - a.score);
+      const slots = [
+        { p: list[1], h: "h-36", bg: "from-slate-300/25 to-slate-400/10 border-slate-300/50", badge: "🥈 HẠNG 2" },
+        { p: list[0], h: "h-48", bg: "from-amber-400/30 to-amber-500/10 border-amber-400/60", badge: "👑 QUÁN QUÂN" },
+        { p: list[2], h: "h-28", bg: "from-amber-700/30 to-amber-800/10 border-amber-600/50", badge: "🥉 HẠNG 3" }
+      ];
+      document.getElementById("podium-stage").innerHTML = slots.map(s => s.p ? `
+        <div class="flex flex-col items-center">
+          <div class="text-4xl mb-1">${s.p.avatar}</div>
+          <div class="font-extrabold text-white text-sm truncate max-w-full px-2">${s.p.name}</div>
+          <div class="text-xs font-black text-amber-300 mb-2">${s.p.score.toLocaleString("vi-VN")} đ</div>
+          <div class="w-full ${s.h} rounded-t-2xl bg-gradient-to-t ${s.bg} border-t border-x flex flex-col items-center justify-center p-3 text-center">
+            <span class="text-xs font-black text-white">${s.badge}</span>
+            <span class="text-[11px] text-slate-300 mt-1">Đúng ${s.p.correct}/${state.deck.length}</span>
+          </div>
+        </div>
+      ` : `<div class="hidden sm:block"></div>`).join("");
+
+      document.getElementById("final-tbody").innerHTML = list.map((p, idx) => `
+        <tr class="${p.id === state.myId ? 'bg-sky-500/15' : ''}">
+          <td class="py-3 px-3 font-black text-amber-300">#${idx + 1}</td>
+          <td class="py-3 px-3 font-bold text-white">${p.avatar} ${p.name}</td>
+          <td class="py-3 px-3 text-center text-emerald-400 font-semibold">${p.correct} / ${state.deck.length}</td>
+          <td class="py-3 px-3 text-right font-black text-sky-400">${p.score.toLocaleString("vi-VN")}</td>
+        </tr>
+      `).join("");
+    }
+
+    window.copyPin = function() {
+      if (!state.pin) return;
+      navigator.clipboard?.writeText(state.pin).catch(() => {});
+      showToast(`Đã sao chép Mã PIN: ${state.pin}`, "success");
+    };
+
+    function buildInviteUrl(pin) {
+      const base = window.location.href.split("?")[0].split("#")[0];
+      return `${base}?pin=${pin}#pin=${pin}`;
+    }
+
+    window.copyInviteLink = function() {
+      if (!state.pin) return;
+      const link = buildInviteUrl(state.pin);
+      const linkInp = document.getElementById("lobby-link-input");
+      if (linkInp) {
+        linkInp.value = link;
+        linkInp.select();
+      }
+      navigator.clipboard?.writeText(link).catch(() => {});
+      const tmp = document.createElement("input");
+      tmp.value = link;
+      document.body.appendChild(tmp);
+      tmp.select();
+      document.execCommand("copy");
+      tmp.remove();
+      showToast(`Đã sao chép Link mời! Dán link này lên trình duyệt Google để vào phòng ${state.pin}.`, "success");
+    };
+
+    window.exportCSV = function() {
+      const list = Object.values(state.players).sort((a, b) => b.score - a.score);
+      let csv = "\uFEFFHạng,Tên,Câu đúng,Tổng câu,Điểm\n";
+      list.forEach((p, i) => { csv += `${i + 1},"${p.name.replace(/"/g, '""')}",${p.correct},${state.deck.length},${p.score}\n`; });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      a.download = `KetQua_Bai11_Phong_${state.pin}.csv`;
+      a.click();
+    };
+
+    window.leaveRoom = function() {
+      stopTimer();
+      if (state.peer) { try { state.peer.destroy(); } catch (e) {} state.peer = null; }
+      state.mode = null;
+      state.pin = null;
+      state.room = null;
+      state.players = {};
+      state.hostConn = null;
+      state.clientConns = {};
+      lastRenderedKey = "";
+      switchView("view-home");
+    };
+
+    document.getElementById("btn-create").onclick = createHostRoom;
+    document.getElementById("host-pass")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") createHostRoom();
+    });
+    document.getElementById("btn-join").onclick = joinPlayerRoom;
+    document.getElementById("btn-solo").onclick = startSoloMode;
+
+    renderAvatarPicker();
+    renderTeamModal();
+    checkUrlPin();
+  </script>
+
+  <!-- NỀN NST TƯƠNG TÁC -->
+  <script>
+    const canvas = document.getElementById("dna-bg");
+    const ctx = canvas.getContext("2d");
+    let w, h, t = 0, mx = -999, my = -999, chrs = [];
+    const loci = [{ pos: 0.28, d: "B", r: "b" }, { pos: 0.72, d: "V", r: "v" }];
+
+    function spawnChromosomes() {
+      const count = w < 680 ? 3 : 6;
+      chrs = Array.from({ length: count }, () => {
+        const dir = Math.random() * Math.PI * 2;
+        const speed = 0.2 + Math.random() * 0.28;
+        return {
+          x: Math.random() * w, y: Math.random() * h, a: Math.random() * Math.PI * 2,
+          vx: Math.cos(dir) * speed, vy: Math.sin(dir) * speed, va: (Math.random() - 0.5) * 0.002,
+          s: 0.95 + Math.random() * 0.4, sp: (Math.random() < 0.5 ? -1 : 1) * (0.65 + Math.random() * 0.4),
+          ph: Math.random() * Math.PI * 2, rec: Math.random() < 0.3 ? 1 : 0, mix: 0, ch: 0.42 + Math.random() * 0.16
+        };
+      });
+    }
+
+    function initCanvas() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+      if (!chrs.length) spawnChromosomes();
+    }
+
+    window.triggerCrossingOver = function() {
+      chrs.forEach(k => { k.rec ^= 1; k.ch = 0.40 + Math.random() * 0.20; });
+    };
+
+    window.addEventListener("resize", initCanvas);
+    window.addEventListener("mousemove", e => { mx = e.clientX; my = e.clientY; }, { passive: true });
+
+    function animate() {
+      ctx.clearRect(0, 0, w, h);
+      t += 0.016;
+      for (const k of chrs) {
+        k.x += k.vx; k.y += k.vy; k.a += k.va;
+        const m = 300 * k.s;
+        if (k.x < -m) k.x = w + m; if (k.x > w + m) k.x = -m;
+        if (k.y < -m) k.y = h + m; if (k.y > h + m) k.y = -m;
+        k.mix += (k.rec - k.mix) * 0.06;
+        const len = Math.min(Math.max(w, h) * 0.62, 600) * k.s;
+        const n = Math.floor(34 * k.s), step = len / (n - 1);
+        const amp = (Math.min(w * 0.11, 95) + (Math.hypot(mx - k.x, my - k.y) < 160 * k.s ? 14 : 0)) * k.s;
+        const ux = Math.cos(k.a), uy = Math.sin(k.a), px = -uy, py = ux;
+
+        for (let i = 0; i < n; i++) {
+          const r = i / (n - 1), al = (i - (n - 1) / 2) * step;
+          const sx = k.x + ux * al, sy = k.y + uy * al;
+          const pinch = k.mix > 0.05 ? 1 - Math.exp(-Math.pow((r - k.ch) * 9, 2)) * 0.88 * k.mix : 1;
+          const tw = i * 0.23 + t * k.sp + k.ph;
+          const o1 = Math.sin(tw) * amp * pinch, o2 = Math.sin(tw + 3.14) * amp * pinch;
+          const z1 = Math.cos(tw), z2 = Math.cos(tw + 3.14);
+          const x1 = sx + px * o1, y1 = sy + py * o1, x2 = sx + px * o2, y2 = sy + py * o2;
+          const sw = k.rec && r > k.ch;
+          const c1 = sw ? "#f472b6" : "#38bdf8", c2 = sw ? "#38bdf8" : "#f472b6";
+          const loc = loci.find(g => Math.abs(g.pos - r) < 0.5 / n);
+          ctx.strokeStyle = loc ? "rgba(250,204,21,0.5)" : `rgba(148,163,184,${0.1 * Math.min(k.s, 1.2)})`;
+          ctx.lineWidth = (loc ? 2.2 : 1.0) * k.s;
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+          const pts = z1 < z2
+            ? [{ x: x1, y: y1, z: z1, c: c1, l: sw ? loc?.r : loc?.d }, { x: x2, y: y2, z: z2, c: c2, l: sw ? loc?.d : loc?.r }]
+            : [{ x: x2, y: y2, z: z2, c: c2, l: sw ? loc?.d : loc?.r }, { x: x1, y: y1, z: z1, c: c1, l: sw ? loc?.r : loc?.d }];
+          for (const p of pts) {
+            ctx.fillStyle = loc ? "#facc15" : p.c;
+            ctx.globalAlpha = (0.28 + (p.z + 1) * 0.22) * Math.min(1, k.s * 0.85);
+            ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(2, ((loc ? 5.2 : 3.4) + p.z * 1.6) * k.s), 0, 6.28); ctx.fill();
+            if (loc && p.z > -0.2) {
+              ctx.globalAlpha = 0.85; ctx.fillStyle = "#070b14"; ctx.strokeStyle = p.c; ctx.lineWidth = 1.5 * k.s;
+              ctx.beginPath(); ctx.arc(p.x, p.y, 10 * k.s, 0, 6.28); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = "#fff"; ctx.font = `700 ${Math.max(10, Math.floor(11.5 * k.s))}px sans-serif`;
+              ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(p.l, p.x, p.y + 0.5);
+            }
+          }
+        }
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(animate);
+    }
+    initCanvas();
+    animate();
+  </script>
+</body>
+</html>
